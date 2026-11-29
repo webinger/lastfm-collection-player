@@ -52,27 +52,37 @@ def load_config(path):
     return config
 
 
+RETRY_ATTEMPTS = 4  # total tries for temporary Last.fm failures
+RETRY_ERROR_CODES = {8, 11, 16, 29}  # operation failed, service offline/temporarily unavailable, rate limit
+
+
 def api_get(api_key, params):
     query = dict(params, api_key=api_key, format="json")
     url = API_URL + "?" + urllib.parse.urlencode(query)
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "lastfm-collection-player/0.1"}
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            body = response.read()
-    except urllib.error.HTTPError as e:
-        # Last.fm sends error details as JSON together with an HTTP error code.
-        body = e.read()
-    except urllib.error.URLError as e:
-        raise RuntimeError(f"Could not reach Last.fm: {e.reason}") from None
-    try:
-        data = json.loads(body)
-    except ValueError:
-        raise RuntimeError("Last.fm sent a response that is not JSON") from None
-    if "error" in data:
+    for attempt in range(1, RETRY_ATTEMPTS + 1):
+        request = urllib.request.Request(
+            url, headers={"User-Agent": "lastfm-collection-player/0.1"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                body = response.read()
+        except urllib.error.HTTPError as e:
+            # Last.fm sends error details as JSON together with an HTTP error code.
+            body = e.read()
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"Could not reach Last.fm: {e.reason}") from None
+        try:
+            data = json.loads(body)
+        except ValueError:
+            raise RuntimeError("Last.fm sent a response that is not JSON") from None
+        if "error" not in data:
+            return data
+        if data["error"] in RETRY_ERROR_CODES and attempt < RETRY_ATTEMPTS:
+            wait = 2 ** attempt
+            print(f"  Last.fm temporary error {data['error']}, retrying in {wait}s")
+            time.sleep(wait)
+            continue
         raise RuntimeError(f"Last.fm error {data['error']}: {data.get('message', '')}")
-    return data
 
 
 def as_list(value):
