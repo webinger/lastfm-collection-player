@@ -40,6 +40,29 @@ on `Z:\` and build a small Windows player.
    Loved tracks go to one file, `webinger_loved_tracks.csv` (columns `artist`,
    `track`, `date`). They do not depend on the periods.
 
+## Step 2: match against the collection
+
+This step needs the `mutagen` package (reads MP3, FLAC and Opus tags):
+
+```
+pip install mutagen
+```
+
+Run it after the export, from this folder:
+
+```
+python match_collection.py
+```
+
+It scans `music_root` (`Z:\`) and writes one file per period and kind, for
+example `webinger_overall_collection_tracks.csv`. Column `in_collection` is
+`yes` or `no`, `file` shows where the match was found. Track files also have
+a `loved` column. Loved tracks go to `webinger_loved_collection.csv`.
+
+Artist, album and title come from the tags. If a tag is missing, the filename
+(`Artist - Title.mp3`) and the parent folder name are used. Matching ignores
+case, accents and punctuation, but not spelling differences.
+
 ## Notes
 
 - The script is read-only. It only calls `user.gettoptracks`, `user.gettopartists`,
