@@ -25,6 +25,7 @@ VALID_PERIODS = ("overall", "7day", "1month", "3month", "6month", "12month")
 PAGE_LIMIT = 200
 PAUSE_SECONDS = 0.3  # small pause between requests to be polite to the API
 CSV_FIELDS = ["artist", "album", "track", "playcount"]
+LOVED_FIELDS = ["artist", "track", "date"]
 SCRIPT_DIR = Path(__file__).resolve().parent
 
 # kind -> (API method, key of the list in the response, key of each item)
@@ -103,6 +104,35 @@ def fetch_all(api_key, method, user, period, list_key, item_key):
     return items
 
 
+def fetch_loved(api_key, user):
+    # Loved tracks have no period; user.getLovedTracks returns all of them.
+    tracks = []
+    page = 1
+    while True:
+        data = api_get(api_key, {
+            "method": "user.getLovedTracks",
+            "user": user,
+            "limit": PAGE_LIMIT,
+            "page": page,
+        })
+        top = data.get("lovedtracks", {})
+        tracks.extend(as_list(top.get("track")))
+        total_pages = int(top.get("@attr", {}).get("totalPages", 1))
+        print(f"  page {page}/{total_pages}")
+        if page >= total_pages:
+            break
+        page += 1
+        time.sleep(PAUSE_SECONDS)
+    rows = []
+    for item in tracks:
+        artist = item.get("artist", {})
+        artist_name = artist.get("name", "") if isinstance(artist, dict) else str(artist)
+        date = item.get("date", {})
+        date_text = date.get("#text", "") if isinstance(date, dict) else ""
+        rows.append({"artist": artist_name, "track": item.get("name", ""), "date": date_text})
+    return rows
+
+
 def to_rows(kind, items):
     rows = []
     for item in items:
@@ -157,6 +187,14 @@ def main():
                     writer.writeheader()
                     writer.writerows(rows)
                 print(f"  wrote {len(rows)} rows to {path}")
+        print(f"Fetching loved tracks for {username}")
+        rows = fetch_loved(api_key, username)
+        path = out_dir / f"{username}_loved_tracks.csv"
+        with path.open("w", newline="", encoding="utf-8-sig") as f:
+            writer = csv.DictWriter(f, fieldnames=LOVED_FIELDS)
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f"  wrote {len(rows)} rows to {path}")
     except RuntimeError as e:
         sys.exit(f"Error: {e}")
 

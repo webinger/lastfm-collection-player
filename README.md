@@ -37,11 +37,13 @@ on `Z:\` and build a small Windows player.
    for example `webinger_overall_tracks.csv`, `webinger_overall_artists.csv`
    and `webinger_overall_albums.csv`. Columns: `artist`, `album`, `track`, `playcount`.
    Artist rows leave `album` and `track` empty, album rows leave `track` empty.
+   Loved tracks go to one file, `webinger_loved_tracks.csv` (columns `artist`,
+   `track`, `date`). They do not depend on the periods.
 
 ## Notes
 
-- The script is read-only. It only calls `user.gettoptracks`, `user.gettopartists`
-  and `user.gettopalbums`.
+- The script is read-only. It only calls `user.gettoptracks`, `user.gettopartists`,
+  `user.gettopalbums` and `user.getLovedTracks`.
 - Large libraries take a few seconds per page because of the pause between requests.
 
 ## TODO
